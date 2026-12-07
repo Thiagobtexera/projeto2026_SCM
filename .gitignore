@@ -5,3 +5,6 @@ __pycache__/
 .env
 .vscode/
 .idea/
+
+# Dados locais gerados pela interface gráfica
+solicitacoes.json
