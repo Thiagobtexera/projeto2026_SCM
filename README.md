@@ -10,6 +10,7 @@ ficam aqui na última versão, com histórico e rastreabilidade de cada alteraç
 |---|---|
 | `novo.py` | Registro e atualização de status das solicitações de mudança |
 | `nova_funcionalidade.py` | Relatório de SLA das solicitações |
+| `interface.py` | Interface gráfica (Tkinter) do sistema |
 | `docs/plano_gerencia_configuracao.md` | Plano de gerenciamento de configuração |
 | `CHANGELOG.md` | Histórico de versões |
 
@@ -27,8 +28,11 @@ git push -u origin feature/minha-mudanca   # depois abra um Pull Request para a 
 
 ## Executar
 ```bash
-python novo.py
-python nova_funcionalidade.py
+python interface.py            # interface gráfica (recomendado)
+python novo.py                 # modo texto: registro de solicitações
+python nova_funcionalidade.py  # modo texto: relatório de SLA
 ```
+Requer Python 3.10+. O Tkinter já vem no instalador do Python para Windows
+(no Linux: `sudo apt install python3-tk`). Os dados da interface ficam em `solicitacoes.json`.
 
 Autor: Thiago Barbosa Teixeira — thiagobtexera@hotmail.com — Todos os direitos reservados.
