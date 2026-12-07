@@ -12,7 +12,7 @@ Todos os direitos reservados a Thiago Barbosa.
 """
 import json
 import tkinter as tk
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from tkinter import messagebox, ttk
 
@@ -23,6 +23,8 @@ ARQUIVO_DADOS = Path(__file__).with_name("solicitacoes.json")
 STATUS = ("aberta", "em_andamento", "concluida")
 STATUS_ROTULO = {"aberta": "Aberta", "em_andamento": "Em andamento", "concluida": "Concluída"}
 PRIORIDADES = ("alta", "media", "baixa")
+LIMIAR_ALERTA = 0.25          # alerta amarelo quando resta 25% ou menos do prazo de SLA
+ATUALIZAR_MS = 60_000         # contagem regressiva atualizada a cada 1 minuto
 
 # Paleta da interface
 COR_FUNDO = "#f4f5f7"
@@ -61,13 +63,14 @@ class App(tk.Tk):
         self.registro = registro if registro is not None else carregar()
         self.persistir = persistir
         self.title(f"Controle de Solicitações de Mudança — v{VERSAO}")
-        self.geometry("1360x800")
+        self.geometry("1400x820")
         self.minsize(1100, 680)
         self.configure(bg=COR_FUNDO)
         self._estilos()
         self._montar_topo()
         self._montar_corpo()
         self.atualizar_tela()
+        self.after(ATUALIZAR_MS, self._tique)
 
     # ----------------------------------------------------------------- estilos
     def _estilos(self) -> None:
@@ -112,7 +115,7 @@ class App(tk.Tk):
         for i, (chave, rotulo, cor) in enumerate([
             ("total", "Total", COR_TEXTO), ("aberta", "Abertas", "#974f0c"),
             ("em_andamento", "Em andamento", "#0747a6"), ("concluida", "Concluídas", "#006644"),
-            ("atrasada", "Fora do SLA", "#bf2600"),
+            ("alerta", "Vencendo em breve", "#b65c00"), ("atrasada", "Fora do SLA", "#bf2600"),
         ]):
             faixa.columnconfigure(i, weight=1)
             card = ttk.Frame(faixa, style="Card.TFrame", padding=(14, 8))
@@ -164,22 +167,32 @@ class App(tk.Tk):
         self.ent_busca.bind("<KeyRelease>", lambda _e: self.atualizar_tela())
         ttk.Label(topo_tab, text="Buscar:", style="Suave.TLabel").pack(side="right", padx=6)
 
-        colunas = ("codigo", "solicitante", "descricao", "prioridade", "status", "limite", "sla")
+        colunas = ("codigo", "solicitante", "descricao", "prioridade", "status", "limite", "restante", "sla")
         self.tree = ttk.Treeview(tab, columns=colunas, show="headings", selectmode="browse")
         for col, titulo, larg in [
-            ("codigo", "Código", 75), ("solicitante", "Solicitante", 165), ("descricao", "Descrição", 255),
-            ("prioridade", "Prioridade", 90), ("status", "Status", 120), ("limite", "Prazo (SLA)", 110),
-            ("sla", "Situação", 95),
+            ("codigo", "Código", 75), ("solicitante", "Solicitante", 150), ("descricao", "Descrição", 216),
+            ("prioridade", "Prioridade", 88), ("status", "Status", 115), ("limite", "Prazo (SLA)", 100),
+            ("restante", "Vence", 114), ("sla", "Situação", 95),
         ]:
             self.tree.heading(col, text=titulo)
             self.tree.column(col, width=larg, minwidth=60, stretch=(col == "descricao"),
                              anchor="w" if col in ("solicitante", "descricao") else "center")
         self.tree.tag_configure("ATRASADA", background="#ffebe6", foreground="#bf2600")
+        self.tree.tag_configure("ALERTA", background="#fff4d6", foreground="#8a4b00")
         self.tree.tag_configure("concluida", foreground="#006644")
         barra = ttk.Scrollbar(tab, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=barra.set)
         self.tree.grid(row=1, column=0, sticky="nsew")
         barra.grid(row=1, column=1, sticky="ns")
+
+        # Legenda das cores (melhoria de usabilidade)
+        legenda = ttk.Frame(tab, style="Card.TFrame")
+        legenda.grid(row=2, column=0, sticky="w", pady=(8, 0))
+        for cor, texto in (("#ffebe6", "Fora do SLA"), ("#fff4d6", "Vencendo em breve (≤ 25% do prazo)"),
+                           ("#e3fcef", "Concluída")):
+            tk.Label(legenda, bg=cor, width=2, relief="solid", borderwidth=1).pack(side="left", padx=(0, 4))
+            ttk.Label(legenda, text=texto, style="Suave.TLabel").pack(side="left", padx=(0, 14))
+        ttk.Label(legenda, text="Atualização automática a cada minuto", style="Suave.TLabel").pack(side="left")
 
         self.status_bar = tk.Label(self, anchor="w", bg="#e9ecf1", fg=COR_SUAVE, padx=12, font=("DejaVu Sans", 9))
         self.status_bar.pack(fill="x", side="bottom")
@@ -217,6 +230,27 @@ class App(tk.Tk):
         txt.pack(fill="both", expand=True)
         ttk.Button(jan, text="Fechar", command=jan.destroy).pack(pady=10)
 
+    @staticmethod
+    def _situacao(s: Solicitacao, limite: datetime, agora: datetime) -> tuple[str, str]:
+        """Retorna (situação, texto do tempo restante) para uma solicitação."""
+        if s.status == "concluida":
+            return "OK", "—"
+        restante = limite - agora
+        if restante.total_seconds() < 0:
+            return "ATRASADA", f"há {_fmt_duracao(restante)}"
+        prazo_total = timedelta(hours=SLA_HORAS[s.prioridade])
+        if restante <= prazo_total * LIMIAR_ALERTA:
+            return "ALERTA", f"em {_fmt_duracao(restante)}"
+        return "OK", f"em {_fmt_duracao(restante)}"
+
+    def _tique(self) -> None:
+        """Atualiza a contagem regressiva sem perder a seleção do usuário."""
+        sel = self.tree.selection()
+        self.atualizar_tela("Contagem de SLA atualizada.")
+        if sel and self.tree.exists(sel[0]):
+            self.tree.selection_set(sel[0])
+        self.after(ATUALIZAR_MS, self._tique)
+
     def _persistir(self) -> None:
         if self.persistir:
             salvar(self.registro)
@@ -226,23 +260,40 @@ class App(tk.Tk):
         agora = datetime.now()
         filtro = self.ent_busca.get().strip().lower() if hasattr(self, "ent_busca") else ""
         self.tree.delete(*self.tree.get_children())
-        cont = {"total": 0, "aberta": 0, "em_andamento": 0, "concluida": 0, "atrasada": 0}
+        cont = {"total": 0, "aberta": 0, "em_andamento": 0, "concluida": 0, "alerta": 0, "atrasada": 0}
+        linhas = []
         for s in self.registro.listar():
             limite = prazo_limite(s)
-            situacao = "OK" if s.status == "concluida" or agora <= limite else "ATRASADA"
+            situacao, restante_txt = self._situacao(s, limite, agora)
             cont["total"] += 1
             cont[s.status] += 1
             cont["atrasada"] += situacao == "ATRASADA"
+            cont["alerta"] += situacao == "ALERTA"
             if filtro and filtro not in f"{s.codigo} {s.solicitante} {s.descricao}".lower():
                 continue
-            tags = (situacao,) if situacao == "ATRASADA" else ((s.status,) if s.status == "concluida" else ())
+            linhas.append((s, limite, situacao, restante_txt))
+        # Melhoria: o que vence primeiro aparece no topo (atrasadas, depois em alerta, depois o restante)
+        ordem = {"ATRASADA": 0, "ALERTA": 1, "OK": 2}
+        linhas.sort(key=lambda x: (x[0].status == "concluida", ordem[x[2]], x[1]))
+        for s, limite, situacao, restante_txt in linhas:
+            tags = (situacao,) if situacao in ("ATRASADA", "ALERTA") else ((s.status,) if s.status == "concluida" else ())
             self.tree.insert("", "end", iid=s.codigo, tags=tags, values=(
                 s.codigo, s.solicitante, s.descricao, s.prioridade, STATUS_ROTULO[s.status],
-                f"{limite:%d/%m %H:%M}", situacao))
+                f"{limite:%d/%m %H:%M}", restante_txt, "VENCENDO" if situacao == "ALERTA" else situacao))
         for chave, lbl in self.ind.items():
             lbl.configure(text=str(cont[chave]))
         origem = ARQUIVO_DADOS.name if self.persistir else "memória"
         self.status_bar.configure(text=(mensagem or "Pronto.") + f"   ·   Dados: {origem}   ·   Feito por Thiago Barbosa")
+
+
+def _fmt_duracao(delta: timedelta) -> str:
+    """Formata um intervalo como '2h 05min' (ou '35min')."""
+    minutos = int(abs(delta).total_seconds() // 60)
+    h, m = divmod(minutos, 60)
+    if h >= 24:
+        d, h = divmod(h, 24)
+        return f"{d}d {h:02d}h"
+    return f"{h}h {m:02d}min" if h else f"{m}min"
 
 
 if __name__ == "__main__":

@@ -8,9 +8,10 @@ Todos os direitos reservados a Thiago Barbosa.
 from dataclasses import dataclass, field
 from datetime import datetime
 
-VERSAO = "1.2.0"
+VERSAO = "1.3.0"
 # Mudanças realizadas 06/12/2026 21:55 — atualização de status das solicitações
 # Mudanças realizadas 06/12/2026 22:45 — versão 1.2.0 com interface gráfica (interface.py)
+# Mudanças realizadas 06/12/2026 22:50 — versão 1.3.0 com alerta visual e contagem regressiva do SLA
 
 
 @dataclass

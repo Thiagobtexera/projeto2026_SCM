@@ -2,6 +2,17 @@
 
 > Feito por Thiago Barbosa — thiagobtexera@hotmail.com — Todos os direitos reservados.
 
+## [1.3.0] — 06/12/2026
+### Melhoria para o usuário
+- Coluna **Vence** com contagem regressiva do SLA ("em 3h 29min", "há 5h 00min"), atualizada a cada minuto.
+- Destaque **amarelo** para solicitações com 25% ou menos do prazo restante e indicador "Vencendo em breve".
+- Tabela ordenada automaticamente pelo que vence primeiro (atrasadas → vencendo → demais → concluídas).
+- Legenda de cores abaixo da tabela.
+### Adicionado
+- `docs/prints/`: prints das telas exibidos no README.
+### Alterado
+- `novo.py`: versão 1.3.0.
+
 ## [1.2.0] — 06/12/2026
 ### Adicionado
 - `interface.py`: interface gráfica (Tkinter) com indicadores, cadastro de solicitações, tabela com busca,
