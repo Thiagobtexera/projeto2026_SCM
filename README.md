@@ -5,12 +5,32 @@ Repositório único e remoto do time de desenvolvimento para controlar as solici
 feitas por vários stakeholders do time de operações. Todos os artefatos (código, documentação e design)
 ficam aqui na última versão, com histórico e rastreabilidade de cada alteração.
 
+## Telas do sistema (versão 1.3.0)
+
+**Tela principal** — indicadores, cadastro e tabela ordenada pelo que vence primeiro
+(vermelho = fora do SLA, amarelo = vencendo em breve, verde = concluída).
+
+![Tela principal](docs/prints/01_tela_principal.png)
+
+**Nova solicitação** — solicitante, descrição e prioridade (alta 4 h, média 24 h, baixa 72 h).
+
+![Nova solicitação](docs/prints/02_nova_solicitacao.png)
+
+**Status atualizado** — a coluna *Vence* mostra a contagem regressiva do prazo, atualizada a cada minuto.
+
+![Status atualizado](docs/prints/03_status_atualizado.png)
+
+**Relatório de SLA**
+
+![Relatório de SLA](docs/prints/04_relatorio_sla.png)
+
 ## Estrutura
 | Artefato | Descrição |
 |---|---|
 | `novo.py` | Registro e atualização de status das solicitações de mudança |
 | `nova_funcionalidade.py` | Relatório de SLA das solicitações |
 | `interface.py` | Interface gráfica (Tkinter) do sistema |
+| `docs/prints/` | Prints das telas da interface |
 | `docs/plano_gerencia_configuracao.md` | Plano de gerenciamento de configuração |
 | `CHANGELOG.md` | Histórico de versões |
 
