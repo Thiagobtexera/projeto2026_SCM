@@ -1,0 +1,7 @@
+# Feito por Thiago Barbosa — thiagobtexera@hotmail.com — Todos os direitos reservados.
+__pycache__/
+*.pyc
+.venv/
+.env
+.vscode/
+.idea/
