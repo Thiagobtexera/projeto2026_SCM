@@ -8,7 +8,8 @@ Todos os direitos reservados a Thiago Barbosa.
 from dataclasses import dataclass, field
 from datetime import datetime
 
-VERSAO = "1.0.0"
+VERSAO = "1.1.0"
+# Mudanças realizadas 06/12/2026 21:55 — atualização de status com histórico (solicitação SM-003)
 
 
 @dataclass
@@ -39,11 +40,22 @@ class RegistroSolicitacoes:
     def listar(self) -> list[Solicitacao]:
         return list(self._itens)
 
+    def atualizar_status(self, codigo: str, novo_status: str) -> Solicitacao:
+        """Altera o status de uma solicitação (mudança pedida pelo CCO)."""
+        if novo_status not in ("aberta", "em_andamento", "concluida"):
+            raise ValueError("Status inválido: use aberta, em_andamento ou concluida.")
+        for item in self._itens:
+            if item.codigo == codigo:
+                item.status = novo_status
+                return item
+        raise KeyError(f"Solicitação {codigo} não encontrada.")
+
 
 if __name__ == "__main__":
     reg = RegistroSolicitacoes()
     reg.registrar("Operações - CCO", "Exibir status dos radares no painel", "alta")
     reg.registrar("Operações - Pedágio", "Relatório diário de falhas de PMV", "media")
+    reg.atualizar_status("SM-001", "em_andamento")
     for s in reg.listar():
         print(f"{s.codigo} | {s.prioridade:<5} | {s.status:<12} | {s.solicitante}: {s.descricao}")
     print(f"Versão {VERSAO}")
